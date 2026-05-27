@@ -81,6 +81,7 @@ export function renderReport(result: AnalysisResult): string {
     `- Caveat notes parsed: ${result.caveatNotes.length}`,
     ...(result.claims.length ? [] : ["- No claims were extracted from the input document."]),
     ...(result.caveatNotes.length ? [] : ["- No structured caveat notes were provided."]),
+    ...(result.inputHealth.length ? result.inputHealth.map((issue) => `- ${issue}`) : ["- No caveat-note health issues detected."]),
     "",
     "## Claim Review",
     "",

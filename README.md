@@ -72,7 +72,7 @@ Caveat Drop sits beside Humility Engine, Claim Drift, Proof Decay, and Evidence 
 
 ## Quick Demo
 
-Install dependencies and run the synthetic medical safety scenario:
+Install dependencies and run the synthetic demo scenarios:
 
 ```bash
 npm install

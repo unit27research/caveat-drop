@@ -76,6 +76,8 @@ export interface CaveatNote {
   label: string;
   evidenceProvided: string;
   evidenceStrength: EvidenceStrength;
+  evidenceStrengthRaw: string;
+  evidenceStrengthStatus: "valid" | "invalid";
   evidenceType: string;
   scopeSupported: string;
   requiredCaveats: string[];
@@ -102,12 +104,14 @@ export interface ReviewRow {
 export interface AnalysisResult {
   claims: Claim[];
   caveatNotes: CaveatNote[];
+  inputHealth: string[];
   reviews: ReviewRow[];
 }
 
 export function analyzeCaveatDrop(claimText: string, caveatText: string): AnalysisResult {
   const claims = extractClaims(claimText);
   const caveatNotes = parseCaveatNotes(caveatText);
+  const inputHealth = validateCaveatNotes(caveatNotes);
   const reviews = claims.map((claim, index) => {
     const matched = matchCaveatWithScore(claim.text, caveatNotes);
     const note = matched?.note ?? caveatNotes[index];
@@ -121,7 +125,7 @@ export function analyzeCaveatDrop(claimText: string, caveatText: string): Analys
     return reviewClaim(claim, note, matchBasis);
   });
 
-  return { claims, caveatNotes, reviews };
+  return { claims, caveatNotes, inputHealth, reviews };
 }
 
 export function extractClaims(text: string): Claim[] {
@@ -208,10 +212,13 @@ export function reviewClaim(claim: Claim, caveat: CaveatNote | undefined, matchB
 }
 
 function structuredCaveat(fields: Record<string, string>): CaveatNote {
+  const normalizedStrength = normalizeStrengthWithStatus(fields.evidenceStrength);
   return {
     label: fields.label ?? "untitled caveat",
     evidenceProvided: fields.evidenceProvided ?? "",
-    evidenceStrength: normalizeStrength(fields.evidenceStrength),
+    evidenceStrength: normalizedStrength.strength,
+    evidenceStrengthRaw: fields.evidenceStrength ?? "",
+    evidenceStrengthStatus: normalizedStrength.status,
     evidenceType: fields.evidenceType ?? "",
     scopeSupported: fields.scopeSupported ?? "",
     requiredCaveats: splitList(fields.requiredCaveats ?? ""),
@@ -274,6 +281,13 @@ function riskFlags(
   const flags = new Set<string>();
   if (!caveat) {
     flags.add("missing_caveat_note");
+    if (claimHasHighRiskScope(claim)) {
+      flags.add("high_stakes_claim");
+      flags.add("scope_mismatch");
+    }
+    if (claimLooksProofy(claim) || claimHasHighRiskScope(claim)) {
+      flags.add("proofwashing");
+    }
     return [...flags];
   }
   if (matchBasis === "ordered_fallback") {
@@ -361,12 +375,12 @@ function looksLikeClaim(sentence: string): boolean {
   );
 }
 
-function normalizeStrength(value = ""): EvidenceStrength {
+function normalizeStrengthWithStatus(value = ""): { strength: EvidenceStrength; status: "valid" | "invalid" } {
   const normalized = value.trim().toLowerCase();
   if (EVIDENCE_STRENGTHS.includes(normalized as EvidenceStrength)) {
-    return normalized as EvidenceStrength;
+    return { strength: normalized as EvidenceStrength, status: "valid" };
   }
-  return "unsupported";
+  return { strength: "unsupported", status: value.trim() ? "invalid" : "invalid" };
 }
 
 function normalizeSeverity(value = ""): Severity {
@@ -450,4 +464,23 @@ function sentenceStart(value: string): string {
 
 function displayCaveat(dropped: string[]): string {
   return dropped.find((item) => /^(no|not|without)\b/i.test(item)) ?? dropped[0];
+}
+
+function validateCaveatNotes(notes: CaveatNote[]): string[] {
+  const issues: string[] = [];
+  for (const note of notes) {
+    if (note.evidenceStrengthStatus === "invalid") {
+      issues.push(`invalid_evidence_strength: ${note.label} uses "${note.evidenceStrengthRaw || "blank"}"`);
+    }
+    if (note.requiredCaveats.length === 0) {
+      issues.push(`missing_required_caveats: ${note.label}`);
+    }
+    if (!note.scopeSupported.trim()) {
+      issues.push(`missing_scope_supported: ${note.label}`);
+    }
+    if (note.unsupportedScope.length === 0) {
+      issues.push(`missing_unsupported_scope: ${note.label}`);
+    }
+  }
+  return issues;
 }

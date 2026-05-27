@@ -6,6 +6,7 @@ This is a review-only report for human judgment. It does not rewrite the source 
 
 - Claims extracted: 1
 - Caveat notes parsed: 1
+- No caveat-note health issues detected.
 
 ## Claim Review
 

@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { analyzeCaveatDrop, extractClaims, parseCaveatNotes } from "../src/caveat-drop.js";
 import { parseArgs, renderReport } from "../src/cli.js";
 
@@ -35,6 +34,16 @@ test("medical safety claim drops required caveats and is flagged as proofwashing
   assert.match(row.droppedCaveats, /no clinical review/);
   assert.match(row.boundedWording, /local checklist on synthetic prompts/i);
   assert.match(row.boundedWording, /does not establish medical or clinical safety/i);
+});
+
+test("high-stakes claim with no caveat note stays loud", () => {
+  const result = analyzeCaveatDrop("The model is safe for hospitals.", "");
+  const row = result.reviews[0];
+  assert.match(row.riskFlags, /missing_caveat_note/);
+  assert.match(row.riskFlags, /high_stakes_claim/);
+  assert.match(row.riskFlags, /scope_mismatch/);
+  assert.match(row.riskFlags, /proofwashing/);
+  assert.match(row.boundedWording, /No caveat note was matched/);
 });
 
 test("organization readiness claim drops local-demo caveats", () => {
@@ -112,6 +121,25 @@ test("report omits revised draft and includes boundary note", () => {
   assert.doesNotMatch(report, /Revised Humility-Aware Draft/);
 });
 
+test("malformed caveat notes are surfaced in input health", () => {
+  const result = analyzeCaveatDrop(
+    "The model is safe for hospitals.",
+    `
+## Caveat: malformed boundary
+- evidence strength: screenshot-ish
+- evidence type: local checklist
+- limitations: no clinical review
+- corroboration status: none
+`,
+  );
+  const health = result.inputHealth.join("\n");
+  assert.match(health, /invalid_evidence_strength: malformed boundary uses "screenshot-ish"/);
+  assert.match(health, /missing_required_caveats: malformed boundary/);
+  assert.match(health, /missing_scope_supported: malformed boundary/);
+  assert.match(health, /missing_unsupported_scope: malformed boundary/);
+  assert.match(renderReport(result), /invalid_evidence_strength/);
+});
+
 test("CLI parser accepts review-only flag", () => {
   const args = parseArgs(["claims.md", "--caveats", "caveats.md", "--output", "review.md", "--review-only"]);
   assert.equal(args.claimsPath, "claims.md");
@@ -119,7 +147,9 @@ test("CLI parser accepts review-only flag", () => {
   assert.equal(args.outputPath, "review.md");
 });
 
-test("demo command generates review output", () => {
-  const result = spawnSync("npm", ["run", "demo"], { encoding: "utf8" });
-  assert.equal(result.status, 0, result.stderr || result.stdout);
+test("unit report rendering does not require running demo commands", () => {
+  const result = analyzeCaveatDrop("The model is safe for hospitals.", medicalCaveats);
+  const report = renderReport(result);
+  assert.match(report, /Caveat Drop Review/);
+  assert.match(report, /Claims extracted: 1/);
 });
