@@ -1,0 +1,18 @@
+{
+  "name": "caveat-drop",
+  "version": "0.1.0",
+  "description": "Unit27 adjacent utility for reviewing whether public claims dropped evidence boundaries.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test dist/tests/*.test.js",
+    "review": "npm run build && node dist/src/cli.js",
+    "demo": "npm run review -- examples/scenarios/portfolio_claim.md --caveats examples/scenarios/portfolio_caveats.md --output examples/reviews/portfolio_caveat_review.md --review-only && npm run review -- examples/scenarios/org_readiness_claim.md --caveats examples/scenarios/org_readiness_caveats.md --output examples/reviews/org_readiness_caveat_review.md --review-only && npm run review -- examples/scenarios/medical_safety_claim.md --caveats examples/scenarios/medical_safety_caveats.md --output examples/reviews/medical_safety_caveat_review.md --review-only",
+    "check": "npm test && npm run demo"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.12",
+    "typescript": "^5.4.5"
+  }
+}
