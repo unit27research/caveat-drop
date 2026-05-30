@@ -12,4 +12,4 @@ Complete this before any public release action.
 - [ ] MIT license present.
 - [ ] No inflated verification claims.
 - [ ] README states the tool is a heuristic review aid, not a verifier or certification system.
-- [ ] Joshua approves before remote repo creation, push, or public post.
+- [ ] Maintainer approval is recorded before remote repo creation, push, or public post.
